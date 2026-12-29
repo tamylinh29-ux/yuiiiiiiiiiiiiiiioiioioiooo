@@ -1,0 +1,33 @@
+name: Build Upstair
+on:
+  push:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tai LibreOffice va Inno Setup
+        run: choco install libreoffice-fresh innosetup -y --no-progress
+      - name: Sao chep loi van phong
+        run: Copy-Item "$env:ProgramFiles\LibreOffice" -Destination office -Recurse
+      - name: Dong goi bo cai
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { throw "Khong tim thay ISCC.exe" }
+          & $iscc.FullName upstair.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Upstair_Setup
+          path: dist/Upstair_Setup.exe
+          compression-level: 0
+          if-no-files-found: error
+      - if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Upstair_Setup.exe --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
